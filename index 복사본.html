@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주짓수 도장 출석 관리</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a0a;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: linear-gradient(135deg, #1a1a1a, #0d0d0d);
+    border-bottom: 2px solid #c9a227;
+    padding: 16px 20px;
+    text-align: center;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header h1 { font-size: 1.4rem; color: #c9a227; letter-spacing: 2px; }
+  .header p  { font-size: 0.75rem; color: #888; margin-top: 2px; }
+
+  /* ── Nav Tabs ── */
+  .nav { display: flex; background: #111; border-bottom: 1px solid #222; overflow-x: auto; }
+  .nav button {
+    flex: 1; min-width: 80px;
+    background: none; border: none; color: #888;
+    padding: 12px 8px; font-size: 0.78rem; cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all .2s;
+    white-space: nowrap;
+  }
+  .nav button.active { color: #c9a227; border-bottom-color: #c9a227; background: #1a1600; }
+  .nav button:hover:not(.active) { color: #ccc; background: #1a1a1a; }
+
+  /* ── Pages ── */
+  .page { display: none; padding: 20px 16px; max-width: 600px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 1rem; font-weight: 700; color: #c9a227;
+    margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+  }
+
+  /* ── Inputs ── */
+  input, select {
+    width: 100%;
+    background: #111;
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #e0e0e0;
+    padding: 12px 14px;
+    font-size: 1rem;
+    margin-bottom: 10px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input:focus, select:focus { border-color: #c9a227; }
+  input::placeholder { color: #555; }
+
+  /* ── Buttons ── */
+  .btn {
+    width: 100%; padding: 14px;
+    border: none; border-radius: 10px;
+    font-size: 1rem; font-weight: 700;
+    cursor: pointer; transition: all .2s;
+    letter-spacing: 1px;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #c9a227, #f0c040);
+    color: #000;
+  }
+  .btn-gold:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-gold:active { transform: translateY(0); }
+  .btn-gold:disabled {
+    background: #333; color: #666;
+    cursor: not-allowed; transform: none; filter: none;
+  }
+  .btn-dark { background: #2a2a2a; color: #ccc; border: 1px solid #444; }
+  .btn-dark:hover { background: #333; }
+  .btn-danger { background: #5a1a1a; color: #ff6b6b; border: 1px solid #8a2a2a; }
+  .btn-danger:hover { background: #6a2a2a; }
+  .btn-success { background: #1a4a1a; color: #6bff6b; border: 1px solid #2a7a2a; }
+  .btn-sm { padding: 6px 12px; font-size: 0.8rem; width: auto; border-radius: 6px; }
+
+  /* ── Result Box ── */
+  .result-box {
+    background: #111;
+    border: 1px solid #c9a227;
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 14px;
+    text-align: center;
+    animation: fadeIn .3s ease;
+  }
+  .result-box.error { border-color: #ff4444; }
+  .result-box.info  { border-color: #4488ff; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+
+  /* ── Belt Badges ── */
+  .belt {
+    display: inline-block; padding: 3px 10px;
+    border-radius: 20px; font-size: 0.75rem; font-weight: 700;
+  }
+  .belt-white  { background: #555; color: #eee; }
+  .belt-blue   { background: #1a3a8a; color: #aac4ff; }
+  .belt-purple { background: #3a1a6a; color: #c9aaff; }
+  .belt-brown  { background: #5a2e00; color: #d4956a; }
+  .belt-black  { background: #1a1a1a; color: #c9a227; border: 1px solid #c9a227; }
+
+  /* ── Coupon Display ── */
+  .coupon-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .coupon-dot {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 700;
+    transition: all .3s;
+  }
+  .coupon-dot.filled { background: linear-gradient(135deg,#c9a227,#f0c040); color: #000; }
+  .coupon-dot.empty  { background: #2a2a2a; color: #555; border: 1px dashed #444; }
+
+  /* ── Stats ── */
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .stat-card {
+    background: #1a1a1a; border: 1px solid #2a2a2a;
+    border-radius: 10px; padding: 16px; text-align: center;
+  }
+  .stat-num { font-size: 2rem; font-weight: 800; color: #c9a227; }
+  .stat-label { font-size: 0.75rem; color: #888; margin-top: 4px; }
+
+  /* ── Member List ── */
+  .member-item {
+    background: #111; border: 1px solid #2a2a2a;
+    border-radius: 8px; padding: 12px 14px;
+    margin-bottom: 8px; display: flex;
+    align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .member-info { flex: 1; min-width: 140px; }
+  .member-name { font-weight: 700; color: #e0e0e0; font-size: 0.95rem; }
+  .member-sub  { font-size: 0.75rem; color: #888; margin-top: 2px; }
+  .member-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* ── Log ── */
+  .log-item {
+    padding: 10px 14px; border-bottom: 1px solid #1e1e1e;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .log-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+  .log-text  { flex: 1; font-size: 0.85rem; color: #ccc; }
+  .log-time  { font-size: 0.72rem; color: #666; white-space: nowrap; }
+
+  /* ── Filter Chips ── */
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip {
+    padding: 6px 14px; border-radius: 20px; font-size: 0.78rem;
+    border: 1px solid #333; background: #1a1a1a; color: #888;
+    cursor: pointer; transition: all .2s;
+  }
+  .chip.active { background: #c9a227; color: #000; border-color: #c9a227; font-weight: 700; }
+
+  /* ── Admin Tabs ── */
+  .admin-tabs { display: flex; border-bottom: 1px solid #2a2a2a; margin-bottom: 16px; }
+  .admin-tab {
+    flex: 1; padding: 10px; background: none; border: none;
+    color: #666; font-size: 0.82rem; cursor: pointer;
+    border-bottom: 2px solid transparent; transition: all .2s;
+  }
+  .admin-tab.active { color: #c9a227; border-bottom-color: #c9a227; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.8); z-index: 200;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #1a1a1a; border: 1px solid #c9a227;
+    border-radius: 14px; padding: 24px;
+    width: 100%; max-width: 480px; max-height: 90vh;
+    overflow-y: auto;
+    animation: fadeIn .2s ease;
+  }
+  .modal h3 { color: #c9a227; margin-bottom: 16px; font-size: 1.1rem; }
+
+  /* ── Misc ── */
+  .divider { border: none; border-top: 1px solid #222; margin: 16px 0; }
+  .text-gold { color: #c9a227; }
+  .text-red  { color: #ff6b6b; }
+  .text-green{ color: #6bff6b; }
+  .text-gray { color: #888; }
+  .small { font-size: 0.8rem; }
+  .mb-8 { margin-bottom: 8px; }
+  .pending-badge {
+    background: #3a2a00; color: #c9a227; border: 1px solid #c9a227;
+    padding: 2px 8px; border-radius: 10px; font-size: 0.72rem;
+  }
+  .scroll-area { max-height: 400px; overflow-y: auto; }
+  .empty-msg { text-align: center; color: #555; padding: 30px; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🥋 주짓수 도장</h1>
+  <p id="headerDate"></p>
+</div>
+
+<nav class="nav">
+  <button class="active" onclick="showPage('attendance')">📋 출석</button>
+  <button onclick="showPage('members')">👥 회원현황</button>
+  <button onclick="showPage('register')">✍️ 회원가입</button>
+  <button onclick="showPage('admin')">🔐 관리자</button>
+</nav>
+
+<!-- ═══════════════════════════════════ PAGE: ATTENDANCE ═══ -->
+<div id="page-attendance" class="page active">
+
+  <div class="card">
+    <div class="card-title">📋 출석 체크</div>
+    <p class="small text-gray" style="margin-bottom:10px;">전화번호 뒷자리 4자리를 입력하세요</p>
+    <input type="tel" id="attendPhone" placeholder="뒷자리 4자리 (예: 5678)"
+      oninput="this.value=this.value.replace(/\D/g,''); if(this.value.length===4) doAttendance();"
+      maxlength="4" style="font-size:1.8rem; text-align:center; letter-spacing:10px; font-weight:700;">
+    <button class="btn btn-gold" onclick="doAttendance()">출석하기</button>
+    <div id="attendResult"></div>
+    <div style="text-align:center; margin-top:14px;">
+      <span class="small text-gray">처음 오셨나요? </span>
+      <button onclick="openQuickRegModal()" style="background:none; border:none; color:#c9a227; font-size:0.8rem; cursor:pointer; text-decoration:underline; padding:0;">✍️ 신규 등록</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════ MODAL: QUICK REGISTER ═══ -->
+<div class="modal-overlay" id="quickRegModal">
+  <div class="modal">
+    <h3>✍️ 신규 회원 등록</h3>
+    <p class="small text-gray mb-8" style="margin-bottom:14px;">가입 후 관리자 승인이 완료되면 출석 체크가 가능합니다.</p>
+    <input type="text"  id="qrName"  placeholder="이름 *">
+    <input type="tel"   id="qrPhone" placeholder="전화번호 * (예: 01012345678)"
+      oninput="this.value=this.value.replace(/\D/g,'')" maxlength="11">
+    <select id="qrBelt">
+      <option value="">벨트 선택 *</option>
+      <option value="white">White Belt</option>
+      <option value="blue">Blue Belt</option>
+      <option value="purple">Purple Belt</option>
+      <option value="brown">Brown Belt</option>
+      <option value="black">Black Belt</option>
+    </select>
+    <input type="text" id="qrOrg" placeholder="소속 (선택)">
+    <div id="qrResult"></div>
+    <div style="display:flex; gap:10px; margin-top:10px;">
+      <button class="btn btn-gold" onclick="doQuickReg()" style="flex:1">가입 신청</button>
+      <button class="btn btn-dark"  onclick="closeModal('quickRegModal')" style="flex:1">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ PAGE: MEMBERS ═══ -->
+<div id="page-members" class="page">
+
+  <!-- 오늘 출석 요약 -->
+  <div class="card" style="text-align:center; padding:18px 20px 14px;">
+    <div style="font-size:0.78rem; color:#888; margin-bottom:4px; letter-spacing:1px;">TODAY</div>
+    <div style="font-size:3rem; font-weight:900; color:#c9a227; line-height:1;" id="statToday">0</div>
+    <div style="font-size:0.82rem; color:#aaa; margin-top:4px;">명 출석</div>
+  </div>
+
+  <!-- 벨트별 출석 대시보드 -->
+  <div class="card">
+    <div class="card-title">🥋 벨트별 출석 현황</div>
+    <div id="beltDashboard"></div>
+  </div>
+
+  <!-- 오늘 출석자 명단 -->
+  <div class="card">
+    <div class="card-title">📋 오늘 출석자</div>
+    <div id="todayAttendList"></div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════ PAGE: REGISTER ═══ -->
+<div id="page-register" class="page">
+
+  <div class="card">
+    <div class="card-title">✍️ 셀프 회원 가입</div>
+    <p class="small text-gray mb-8">가입 후 관리자 승인 후 출석 체크가 가능합니다.</p>
+    <input type="text"  id="regName"  placeholder="이름 *">
+    <input type="tel"   id="regPhone" placeholder="전화번호 * (예: 01012345678)"
+      oninput="this.value=this.value.replace(/\D/g,'')" maxlength="11">
+    <select id="regBelt">
+      <option value="">벨트 선택 *</option>
+      <option value="white">White Belt</option>
+      <option value="blue">Blue Belt</option>
+      <option value="purple">Purple Belt</option>
+      <option value="brown">Brown Belt</option>
+      <option value="black">Black Belt</option>
+    </select>
+    <input type="text" id="regOrg" placeholder="소속 (선택)">
+    <button class="btn btn-gold" onclick="doRegister()">가입 신청</button>
+    <div id="regResult"></div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════ PAGE: ADMIN ═══ -->
+<div id="page-admin" class="page">
+
+  <div id="adminLock" class="card">
+    <div class="card-title">🔐 관리자 로그인</div>
+    <input type="password" id="adminPwInput" placeholder="비밀번호"
+      onkeydown="if(event.key==='Enter') checkAdminPw()">
+    <button class="btn btn-gold" onclick="checkAdminPw()">로그인</button>
+    <div id="adminPwResult"></div>
+  </div>
+
+  <div id="adminPanel" style="display:none">
+
+    <div class="admin-tabs" style="overflow-x:auto;">
+      <button class="admin-tab active" onclick="switchAdminTab('pending')">승인 대기</button>
+      <button class="admin-tab" onclick="switchAdminTab('add')">회원 추가</button>
+      <button class="admin-tab" onclick="switchAdminTab('excel')">📂 엑셀 업로드</button>
+      <button class="admin-tab" onclick="switchAdminTab('manage')">회원 관리</button>
+      <button class="admin-tab" onclick="switchAdminTab('memberlist')">회원 목록</button>
+      <button class="admin-tab" onclick="switchAdminTab('log')">활동 로그</button>
+    </div>
+
+    <!-- Pending -->
+    <div id="adminTab-pending">
+      <div id="pendingList"></div>
+    </div>
+
+    <!-- Add Member -->
+    <div id="adminTab-add" style="display:none">
+      <div class="card">
+        <div class="card-title">➕ 회원 직접 추가</div>
+        <input type="text"  id="addName"  placeholder="이름 *">
+        <input type="tel"   id="addPhone" placeholder="전화번호 *"
+          oninput="this.value=this.value.replace(/\D/g,'')" maxlength="11">
+        <select id="addBelt">
+          <option value="">벨트 선택 *</option>
+          <option value="white">White Belt</option>
+          <option value="blue">Blue Belt</option>
+          <option value="purple">Purple Belt</option>
+          <option value="brown">Brown Belt</option>
+          <option value="black">Black Belt</option>
+        </select>
+        <input type="text" id="addOrg" placeholder="소속 (선택)">
+        <button class="btn btn-gold" onclick="adminAddMember()">회원 추가</button>
+        <div id="addResult"></div>
+      </div>
+    </div>
+
+    <!-- Excel Bulk Upload -->
+    <div id="adminTab-excel" style="display:none">
+      <div class="card">
+        <div class="card-title">📂 엑셀 일괄 등록</div>
+
+        <!-- 양식 다운로드 안내 -->
+        <div style="background:#111; border:1px dashed #c9a227; border-radius:8px; padding:14px; margin-bottom:14px;">
+          <div style="font-size:0.82rem; color:#c9a227; font-weight:700; margin-bottom:6px;">📋 엑셀 양식 형식</div>
+          <div style="font-size:0.78rem; color:#aaa; line-height:1.8;">
+            1행: 헤더 (이름 / 전화번호 / 벨트 / 소속 / 쿠폰수)<br>
+            2행: 설명 (건너뜀)<br>
+            3행~: 실제 데이터<br>
+            <span style="color:#888;">벨트: white / blue / purple / brown / black</span><br>
+            <span style="color:#888;">쿠폰수: 비워두면 0으로 등록</span>
+          </div>
+        </div>
+
+        <!-- 파일 업로드 영역 -->
+        <label id="excelDropZone"
+          style="display:block; border:2px dashed #333; border-radius:10px; padding:30px;
+                 text-align:center; cursor:pointer; transition:all .2s; margin-bottom:12px;"
+          onmouseover="this.style.borderColor='#c9a227'"
+          onmouseout="this.style.borderColor='#333'"
+          ondragover="event.preventDefault(); this.style.borderColor='#c9a227';"
+          ondragleave="this.style.borderColor='#333';"
+          ondrop="handleExcelDrop(event)">
+          <div style="font-size:2rem; margin-bottom:8px;">📂</div>
+          <div style="color:#888; font-size:0.9rem;">엑셀 파일을 여기에 드래그하거나<br>클릭해서 선택하세요</div>
+          <div style="color:#555; font-size:0.75rem; margin-top:6px;">.xlsx / .xls 파일</div>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls"
+            style="display:none" onchange="handleExcelFile(this.files[0])">
+        </label>
+
+        <div id="excelPreview"></div>
+      </div>
+    </div>
+
+    <!-- Manage Members -->
+    <div id="adminTab-manage" style="display:none">
+      <input type="text" id="manageSearch" placeholder="이름 또는 전화번호 검색..."
+        oninput="renderManageList()">
+      <div id="manageList"></div>
+    </div>
+
+    <!-- Member List (admin only) -->
+    <div id="adminTab-memberlist" style="display:none">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-num" id="statTotal">0</div>
+          <div class="stat-label">총 회원</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="statTodayAdmin">0</div>
+          <div class="stat-label">오늘 출석</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">👥 전체 회원 목록</div>
+        <input type="text" id="memberSearch" placeholder="이름 또는 전화번호 검색..."
+          oninput="renderMemberList()">
+        <div id="memberList"></div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div id="adminTab-log" style="display:none">
+      <div class="filter-chips" id="logFilterChips"></div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <div id="logList" class="scroll-area"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ MODAL: EDIT MEMBER ═══ -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3>✏️ 회원 정보 수정</h3>
+    <input type="hidden" id="editId">
+    <input type="text"  id="editName"  placeholder="이름">
+    <input type="tel"   id="editPhone" placeholder="전화번호"
+      oninput="this.value=this.value.replace(/\D/g,'')" maxlength="11">
+    <select id="editBelt">
+      <option value="white">White Belt</option>
+      <option value="blue">Blue Belt</option>
+      <option value="purple">Purple Belt</option>
+      <option value="brown">Brown Belt</option>
+      <option value="black">Black Belt</option>
+    </select>
+    <input type="text" id="editOrg" placeholder="소속">
+    <label class="small text-gray">쿠폰 수 직접 입력:</label>
+    <input type="number" id="editCoupons" min="0" max="99" placeholder="쿠폰 수">
+    <br>
+    <div style="display:flex; gap:10px; margin-top:6px;">
+      <button class="btn btn-gold" onclick="saveEdit()" style="flex:1">저장</button>
+      <button class="btn btn-dark" onclick="closeModal('editModal')" style="flex:1">취소</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  DATA LAYER
+// ═══════════════════════════════════════════════════════
+
+function load(key, def) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; }
+}
+function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+function getMembers()   { return load('jj_members', []); }
+function saveMembers(m) { save('jj_members', m); }
+function getPending()   { return load('jj_pending', []); }
+function savePending(p) { save('jj_pending', p); }
+function getLogs()      { return load('jj_logs', []); }
+function saveLogs(l)    { save('jj_logs', l); }
+
+function addLog(type, icon, text) {
+  const logs = getLogs();
+  logs.unshift({ type, icon, text, time: new Date().toISOString() });
+  if (logs.length > 500) logs.length = 500;
+  saveLogs(logs);
+}
+
+function todayStr() {
+  return new Date().toLocaleDateString('ko-KR', { year:'numeric', month:'2-digit', day:'2-digit' }).replace(/\. /g,'-').replace('.','');
+}
+
+// ═══════════════════════════════════════════════════════
+//  NAV
+// ═══════════════════════════════════════════════════════
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  const btns = document.querySelectorAll('.nav button');
+  const pages = ['attendance','members','register','admin'];
+  btns[pages.indexOf(id)]?.classList.add('active');
+
+  if (id === 'members') refreshMembersPage();
+  if (id === 'admin' && document.getElementById('adminPanel').style.display !== 'none') {
+    renderPending(); renderManageList(); renderLog();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  BELT UTILS
+// ═══════════════════════════════════════════════════════
+
+const BELT_LABEL = { white:'White Belt', blue:'Blue Belt', purple:'Purple Belt', brown:'Brown Belt', black:'Black Belt' };
+function beltBadge(b) {
+  return `<span class="belt belt-${b}">${BELT_LABEL[b] || b}</span>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  ATTENDANCE
+// ═══════════════════════════════════════════════════════
+
+function doAttendance() {
+  const digits = document.getElementById('attendPhone').value.trim();
+  const box    = document.getElementById('attendResult');
+
+  if (!digits || digits.length !== 4) {
+    box.innerHTML = `<div class="result-box error">❌ 뒷자리 4자리를 입력해주세요.</div>`;
+    return;
+  }
+
+  const members = getMembers();
+  const matches = members.filter(m => m.phone.slice(-4) === digits);
+
+  if (matches.length === 0) {
+    const pending = getPending();
+    const inPending = pending.find(p => p.phone.slice(-4) === digits);
+    if (inPending) {
+      box.innerHTML = `<div class="result-box error">⏳ 관리자 승인 대기 중입니다.<br>승인 후 출석이 가능합니다.</div>`;
+    } else {
+      box.innerHTML = `<div class="result-box error">❌ 등록되지 않은 번호입니다.<br>신규 등록을 신청해주세요.</div>`;
+    }
+    return;
+  }
+
+  // 중복 → 선택 카드 표시
+  if (matches.length > 1) {
+    box.innerHTML = `
+      <div class="result-box info" style="text-align:left; padding:14px;">
+        <div style="text-align:center; margin-bottom:12px; color:#c9a227; font-weight:700;">
+          👇 본인을 선택해주세요
+        </div>
+        ${matches.map(m => `
+          <div onclick="confirmAttendance('${m.phone}')"
+            style="background:#1e1e1e; border:1px solid #333; border-radius:10px;
+                   padding:14px 16px; margin-bottom:8px; cursor:pointer;
+                   display:flex; align-items:center; justify-content:space-between;
+                   transition:all .15s; active:background:#2a2a00;"
+            onmousedown="this.style.borderColor='#c9a227'; this.style.background='#1f1b00';"
+            onmouseup="this.style.borderColor='#333'; this.style.background='#1e1e1e';"
+            ontouchstart="this.style.borderColor='#c9a227'; this.style.background='#1f1b00';"
+            ontouchend="this.style.borderColor='#333'; this.style.background='#1e1e1e';">
+            <div>
+              <span style="font-weight:700; font-size:1rem; color:#e0e0e0;">${m.name}</span>
+              <span style="margin-left:8px;">${beltBadge(m.belt)}</span>
+              ${m.org ? `<div style="font-size:0.75rem; color:#888; margin-top:2px;">${m.org}</div>` : ''}
+            </div>
+            <span style="color:#c9a227; font-size:1.2rem;">›</span>
+          </div>`).join('')}
+      </div>`;
+    return;
+  }
+
+  // 1명 → 바로 출석
+  confirmAttendance(matches[0].phone);
+}
+
+function confirmAttendance(phone) {
+  const box     = document.getElementById('attendResult');
+  const members = getMembers();
+  const idx     = members.findIndex(m => m.phone === phone);
+  if (idx === -1) return;
+
+  const m     = members[idx];
+  const today = todayStr();
+
+  if (m.lastAttend === today) {
+    box.innerHTML = `<div class="result-box info">
+      ✅ 오늘은 이미 출석하셨습니다!<br>
+      <strong>${m.name}</strong>님 ${beltBadge(m.belt)}<br>
+      보유 쿠폰: <span class="text-gold">${m.coupons}개</span>
+    </div>`;
+    document.getElementById('attendPhone').value = '';
+    return;
+  }
+
+  members[idx].lastAttend   = today;
+  members[idx].coupons      = (m.coupons || 0) + 1;
+  members[idx].totalAttend  = (m.totalAttend || 0) + 1;
+  saveMembers(members);
+  addLog('attend', '📋', `출석: ${m.name} (${BELT_LABEL[m.belt]}) — 쿠폰 ${members[idx].coupons}개`);
+
+  const updated = members[idx];
+  const canUse  = updated.coupons >= 10;
+
+  box.innerHTML = `
+    <div class="result-box">
+      <div style="font-size:1.5rem; margin-bottom:8px">🎉</div>
+      <strong style="font-size:1.1rem">${updated.name}</strong>님 출석 완료!<br>
+      ${beltBadge(updated.belt)}<br><br>
+      <div class="coupon-row" style="justify-content:center">${renderCouponDots(updated.coupons)}</div>
+      <div class="text-gold" style="margin:8px 0">쿠폰 ${updated.coupons}개 보유</div>
+      <button class="btn btn-gold" ${canUse?'':'disabled'} onclick="useCoupon('${updated.phone}')">
+        ${canUse ? '🎁 무료 입장 사용하기 (쿠폰 10개)' : `무료 입장까지 ${10-updated.coupons}개 남음`}
+      </button>
+    </div>`;
+
+  document.getElementById('attendPhone').value = '';
+}
+
+function renderCouponDots(count) {
+  let html = '';
+  for (let i = 1; i <= 10; i++) {
+    html += `<span class="coupon-dot ${i <= count ? 'filled' : 'empty'}">${i}</span>`;
+  }
+  return html;
+}
+
+function useCoupon(phone) {
+  const members = getMembers();
+  const idx = members.findIndex(m => m.phone === phone);
+  if (idx === -1) return;
+  if (members[idx].coupons < 10) { alert('쿠폰이 부족합니다.'); return; }
+
+  members[idx].coupons -= 10;
+  saveMembers(members);
+  addLog('coupon_use', '🎁', `무료 입장 사용: ${members[idx].name} (쿠폰 10개 차감, 잔여 ${members[idx].coupons}개)`);
+
+  const m = members[idx];
+  document.getElementById('attendResult').innerHTML = `
+    <div class="result-box">
+      <div style="font-size:1.3rem; margin-bottom:6px">🎁 무료 입장 사용 완료!</div>
+      <strong>${m.name}</strong>님<br>
+      쿠폰 10개 차감 → 잔여 <span class="text-gold">${m.coupons}개</span>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SELF REGISTER
+// ═══════════════════════════════════════════════════════
+
+function doRegister() {
+  const name  = document.getElementById('regName').value.trim();
+  const phone = document.getElementById('regPhone').value.trim();
+  const belt  = document.getElementById('regBelt').value;
+  const org   = document.getElementById('regOrg').value.trim();
+  const box   = document.getElementById('regResult');
+
+  if (!name || !phone || !belt) {
+    box.innerHTML = `<div class="result-box error">❌ 이름, 전화번호, 벨트를 모두 입력해주세요.</div>`;
+    return;
+  }
+  if (phone.length < 10) {
+    box.innerHTML = `<div class="result-box error">❌ 전화번호가 올바르지 않습니다.</div>`;
+    return;
+  }
+
+  const members = getMembers();
+  const pending = getPending();
+
+  if (members.find(m => m.phone === phone) || pending.find(p => p.phone === phone)) {
+    box.innerHTML = `<div class="result-box error">❌ 이미 등록된 전화번호입니다.</div>`;
+    return;
+  }
+
+  pending.push({ id: Date.now().toString(), name, phone, belt, org, requestedAt: new Date().toISOString() });
+  savePending(pending);
+  addLog('reg_request', '✍️', `가입 신청: ${name} (${BELT_LABEL[belt]}) — 승인 대기`);
+
+  box.innerHTML = `<div class="result-box">✅ 가입 신청이 완료됐습니다!<br>관리자 승인 후 출석 체크가 가능합니다.</div>`;
+  ['regName','regPhone','regOrg'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('regBelt').value = '';
+}
+
+// ═══════════════════════════════════════════════════════
+//  MEMBERS PAGE  (오늘 출석 대시보드)
+// ═══════════════════════════════════════════════════════
+
+const BELT_ORDER = ['white','blue','purple','brown','black'];
+const BELT_COLOR = {
+  white:  { bar:'#888',    bg:'#2a2a2a', text:'#eee' },
+  blue:   { bar:'#3a6fdb', bg:'#1a2a4a', text:'#aac4ff' },
+  purple: { bar:'#8a4fd0', bg:'#2a1a4a', text:'#c9aaff' },
+  brown:  { bar:'#9a5520', bg:'#3a1e00', text:'#d4956a' },
+  black:  { bar:'#c9a227', bg:'#1a1600', text:'#c9a227' },
+};
+
+function refreshMembersPage() {
+  const members  = getMembers();
+  const today    = todayStr();
+  const attended = members.filter(m => m.lastAttend === today);
+
+  // 상단 숫자
+  document.getElementById('statToday').textContent = attended.length;
+
+  // 벨트별 대시보드
+  const beltEl = document.getElementById('beltDashboard');
+  const totalMembers = members.length || 1;
+
+  if (!members.length) {
+    beltEl.innerHTML = '<div class="empty-msg">등록된 회원이 없습니다.</div>';
+  } else {
+    beltEl.innerHTML = BELT_ORDER.map(belt => {
+      const total  = members.filter(m => m.belt === belt).length;
+      const count  = attended.filter(m => m.belt === belt).length;
+      const pct    = total ? Math.round(count / total * 100) : 0;
+      const c      = BELT_COLOR[belt];
+      return `
+        <div style="margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <span style="display:flex; align-items:center; gap:8px;">
+              <span style="width:10px;height:10px;border-radius:50%;background:${c.bar};display:inline-block;"></span>
+              <span style="font-size:0.85rem; color:${c.text}; font-weight:600;">${BELT_LABEL[belt]}</span>
+            </span>
+            <span style="font-size:0.85rem; color:#aaa;">
+              <span style="color:${c.bar}; font-weight:700; font-size:1rem;">${count}</span>
+              <span style="color:#555;"> / ${total}명</span>
+              <span style="color:#666; font-size:0.75rem; margin-left:4px;">${pct}%</span>
+            </span>
+          </div>
+          <div style="background:#222; border-radius:6px; height:8px; overflow:hidden;">
+            <div style="width:${pct}%; background:${c.bar}; height:100%; border-radius:6px; transition:width .4s ease;"></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // 오늘 출석자 명단
+  const listEl = document.getElementById('todayAttendList');
+  if (!attended.length) {
+    listEl.innerHTML = '<div class="empty-msg">오늘 출석한 회원이 없습니다.</div>';
+  } else {
+    listEl.innerHTML = attended.map(m => `
+      <div class="member-item">
+        <div class="member-info">
+          <div class="member-name">${m.name} ${beltBadge(m.belt)}</div>
+          ${m.org ? `<div class="member-sub">${m.org}</div>` : ''}
+        </div>
+        <div class="text-gold small">🎫 ${m.coupons||0}개</div>
+      </div>`).join('');
+  }
+}
+
+function renderMemberList() {
+  const q = (document.getElementById('memberSearch')?.value || '').toLowerCase();
+  const members = getMembers().filter(m =>
+    !q || m.name.toLowerCase().includes(q) || m.phone.includes(q)
+  );
+  const el = document.getElementById('memberList');
+  if (!members.length) { el.innerHTML = '<div class="empty-msg">검색 결과가 없습니다.</div>'; return; }
+
+  el.innerHTML = members.map(m => `
+    <div class="member-item">
+      <div class="member-info">
+        <div class="member-name">${m.name} ${beltBadge(m.belt)}</div>
+        <div class="member-sub">${m.phone}${m.org ? ' · ' + m.org : ''}</div>
+      </div>
+      <div class="text-gold small">🎫 ${m.coupons || 0}개</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  ADMIN LOGIN
+// ═══════════════════════════════════════════════════════
+
+let ADMIN_PW = load('jj_admin_pw', '1234');
+
+function checkAdminPw() {
+  const pw  = document.getElementById('adminPwInput').value;
+  const box = document.getElementById('adminPwResult');
+  if (pw === ADMIN_PW) {
+    document.getElementById('adminLock').style.display = 'none';
+    document.getElementById('adminPanel').style.display = 'block';
+    renderPending(); renderManageList(); renderLog();
+  } else {
+    box.innerHTML = `<div class="result-box error">❌ 비밀번호가 틀렸습니다.</div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  ADMIN TABS
+// ═══════════════════════════════════════════════════════
+
+const ADMIN_TABS = ['pending','add','excel','manage','memberlist','log'];
+
+function switchAdminTab(tab) {
+  ADMIN_TABS.forEach(t => {
+    document.getElementById('adminTab-' + t).style.display = t === tab ? 'block' : 'none';
+  });
+  document.querySelectorAll('.admin-tab').forEach((b, i) => {
+    b.classList.toggle('active', ADMIN_TABS[i] === tab);
+  });
+  if (tab === 'pending')    renderPending();
+  if (tab === 'manage')     renderManageList();
+  if (tab === 'memberlist') renderAdminMemberList();
+  if (tab === 'log')        renderLog();
+}
+
+// ═══════════════════════════════════════════════════════
+//  EXCEL BULK UPLOAD
+// ═══════════════════════════════════════════════════════
+
+function handleExcelDrop(e) {
+  e.preventDefault();
+  document.getElementById('excelDropZone').style.borderColor = '#333';
+  const file = e.dataTransfer.files[0];
+  if (file) handleExcelFile(file);
+}
+
+function handleExcelFile(file) {
+  if (!file) return;
+  if (!file.name.match(/\.xlsx?$/i)) {
+    document.getElementById('excelPreview').innerHTML =
+      `<div class="result-box error">❌ .xlsx 또는 .xls 파일만 업로드 가능합니다.</div>`;
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb   = XLSX.read(e.target.result, { type: 'array' });
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // 1행=헤더, 2행=설명 → 3행부터 데이터
+      const dataRows = rows.slice(2).filter(r => r[0] || r[1]);
+
+      if (!dataRows.length) {
+        document.getElementById('excelPreview').innerHTML =
+          `<div class="result-box error">❌ 데이터가 없습니다. 3행부터 입력해주세요.</div>`;
+        return;
+      }
+
+      const VALID_BELTS = ['white','blue','purple','brown','black'];
+      const existing  = getMembers();
+      const pending   = getPending();
+      const existPhones = new Set([...existing, ...pending].map(m => String(m.phone)));
+
+      let parsed = [], errors = [];
+
+      dataRows.forEach((r, i) => {
+        const rowNum = i + 3;
+        const name    = String(r[0] || '').trim();
+        const phone   = String(r[1] || '').replace(/\D/g, '').trim();
+        const belt    = String(r[2] || '').trim().toLowerCase();
+        const org     = String(r[3] || '').trim();
+        const coupons = Math.max(0, parseInt(r[4]) || 0);
+
+        if (!name)  { errors.push(`${rowNum}행: 이름 없음`); return; }
+        if (!phone || phone.length < 10) { errors.push(`${rowNum}행 (${name}): 전화번호 오류`); return; }
+        if (!VALID_BELTS.includes(belt)) { errors.push(`${rowNum}행 (${name}): 벨트 오류 (${r[2] || '비어있음'})`); return; }
+        if (existPhones.has(phone))      { errors.push(`${rowNum}행 (${name}): 이미 등록된 번호 (${phone})`); return; }
+
+        // 같은 파일 내 중복 체크
+        if (parsed.find(p => p.phone === phone)) { errors.push(`${rowNum}행 (${name}): 파일 내 중복 번호`); return; }
+
+        parsed.push({ name, phone, belt, org, coupons });
+      });
+
+      renderExcelPreview(parsed, errors);
+    } catch(err) {
+      document.getElementById('excelPreview').innerHTML =
+        `<div class="result-box error">❌ 파일을 읽을 수 없습니다: ${err.message}</div>`;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+
+  // input 초기화 (같은 파일 재업로드 허용)
+  document.getElementById('excelFileInput').value = '';
+}
+
+function renderExcelPreview(parsed, errors) {
+  const box = document.getElementById('excelPreview');
+  let html = '';
+
+  // 오류 행 표시
+  if (errors.length) {
+    html += `<div style="background:#1a0000; border:1px solid #aa3333; border-radius:8px; padding:12px; margin-bottom:12px;">
+      <div style="color:#ff6b6b; font-weight:700; margin-bottom:6px;">⚠️ 건너뛸 행 (${errors.length}건)</div>
+      ${errors.map(e => `<div style="font-size:0.78rem; color:#cc8888; padding:2px 0;">• ${e}</div>`).join('')}
+    </div>`;
+  }
+
+  if (!parsed.length) {
+    html += `<div class="result-box error">❌ 등록 가능한 회원이 없습니다.</div>`;
+    box.innerHTML = html;
+    return;
+  }
+
+  html += `
+    <div style="background:#0a1a0a; border:1px solid #2a5a2a; border-radius:8px; padding:12px; margin-bottom:12px;">
+      <div style="color:#6bff6b; font-weight:700; margin-bottom:10px;">✅ 등록 가능 회원 ${parsed.length}명</div>
+      <div style="max-height:260px; overflow-y:auto;">
+        ${parsed.map((m, i) => `
+          <div style="display:flex; align-items:center; justify-content:space-between;
+                      padding:8px 10px; border-bottom:1px solid #1a2a1a; gap:8px;">
+            <span style="font-size:0.85rem; color:#e0e0e0; min-width:60px;">${m.name}</span>
+            ${beltBadge(m.belt)}
+            <span style="font-size:0.75rem; color:#888; flex:1; text-align:right;">${m.phone}</span>
+            ${m.org ? `<span style="font-size:0.72rem; color:#666;">${m.org}</span>` : ''}
+            <span style="font-size:0.78rem; color:#c9a227; white-space:nowrap;">🎫 ${m.coupons}</span>
+          </div>`).join('')}
+      </div>
+    </div>
+    <button class="btn btn-gold" onclick="doExcelBulkRegister()">
+      🚀 ${parsed.length}명 일괄 등록하기
+    </button>`;
+
+  // parsed 임시 저장
+  window._excelParsed = parsed;
+  box.innerHTML = html;
+}
+
+function doExcelBulkRegister() {
+  const parsed = window._excelParsed;
+  if (!parsed || !parsed.length) return;
+
+  const members = getMembers();
+  const existPhones = new Set(members.map(m => m.phone));
+  let added = 0;
+
+  parsed.forEach(p => {
+    if (existPhones.has(p.phone)) return;
+    members.push({
+      id: Date.now().toString() + Math.random().toString(36).slice(2,6),
+      name: p.name, phone: p.phone, belt: p.belt, org: p.org,
+      coupons: p.coupons || 0, totalAttend: 0, joinedAt: new Date().toISOString()
+    });
+    existPhones.add(p.phone);
+    added++;
+  });
+
+  saveMembers(members);
+  addLog('admin_add', '📂', `엑셀 일괄 등록: ${added}명 추가`);
+  window._excelParsed = null;
+
+  document.getElementById('excelPreview').innerHTML = `
+    <div class="result-box">
+      <div style="font-size:1.3rem; margin-bottom:6px">🎉</div>
+      <strong>${added}명</strong> 등록 완료!
+    </div>`;
+
+  // 파일 입력 초기화
+  document.getElementById('excelFileInput').value = '';
+  document.getElementById('excelDropZone').style.borderColor = '#333';
+}
+
+function renderAdminMemberList() {
+  const members = getMembers();
+  const today   = todayStr();
+  document.getElementById('statTotal').textContent     = members.length;
+  document.getElementById('statTodayAdmin').textContent = members.filter(m => m.lastAttend === today).length;
+  renderMemberList();
+}
+
+// ═══════════════════════════════════════════════════════
+//  PENDING APPROVALS
+// ═══════════════════════════════════════════════════════
+
+function renderPending() {
+  const pending = getPending();
+  const el = document.getElementById('pendingList');
+  if (!pending.length) {
+    el.innerHTML = '<div class="empty-msg">승인 대기 회원이 없습니다.</div>';
+    return;
+  }
+  el.innerHTML = pending.map(p => `
+    <div class="card">
+      <div class="member-name">${p.name} ${beltBadge(p.belt)} <span class="pending-badge">대기중</span></div>
+      <div class="member-sub" style="margin:6px 0">${p.phone}${p.org ? ' · ' + p.org : ''}</div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="btn btn-success btn-sm" onclick="approveMember('${p.id}')">✅ 승인</button>
+        <button class="btn btn-danger  btn-sm" onclick="rejectMember('${p.id}')">❌ 거절</button>
+      </div>
+    </div>`).join('');
+}
+
+function approveMember(id) {
+  const pending = getPending();
+  const idx = pending.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  const p = pending[idx];
+  const members = getMembers();
+  members.push({ id: Date.now().toString(), name: p.name, phone: p.phone, belt: p.belt, org: p.org, coupons: 0, totalAttend: 0, joinedAt: new Date().toISOString() });
+  saveMembers(members);
+  pending.splice(idx, 1);
+  savePending(pending);
+  addLog('reg_approve', '✅', `가입 승인: ${p.name} (${BELT_LABEL[p.belt]})`);
+  renderPending();
+}
+
+function rejectMember(id) {
+  const pending = getPending();
+  const idx = pending.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  const p = pending[idx];
+  if (!confirm(`${p.name}님의 가입 신청을 거절하시겠습니까?`)) return;
+  pending.splice(idx, 1);
+  savePending(pending);
+  addLog('reg_reject', '❌', `가입 거절: ${p.name} (${BELT_LABEL[p.belt]})`);
+  renderPending();
+}
+
+// ═══════════════════════════════════════════════════════
+//  ADMIN ADD MEMBER
+// ═══════════════════════════════════════════════════════
+
+function adminAddMember() {
+  const name  = document.getElementById('addName').value.trim();
+  const phone = document.getElementById('addPhone').value.trim();
+  const belt  = document.getElementById('addBelt').value;
+  const org   = document.getElementById('addOrg').value.trim();
+  const box   = document.getElementById('addResult');
+
+  if (!name || !phone || !belt) {
+    box.innerHTML = `<div class="result-box error">❌ 이름, 전화번호, 벨트를 입력해주세요.</div>`; return;
+  }
+  const members = getMembers();
+  if (members.find(m => m.phone === phone)) {
+    box.innerHTML = `<div class="result-box error">❌ 이미 등록된 전화번호입니다.</div>`; return;
+  }
+
+  members.push({ id: Date.now().toString(), name, phone, belt, org, coupons: 0, totalAttend: 0, joinedAt: new Date().toISOString() });
+  saveMembers(members);
+  addLog('admin_add', '➕', `회원 추가 (관리자): ${name} (${BELT_LABEL[belt]})`);
+
+  box.innerHTML = `<div class="result-box">✅ ${name}님이 추가됐습니다.</div>`;
+  ['addName','addPhone','addOrg'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('addBelt').value = '';
+}
+
+// ═══════════════════════════════════════════════════════
+//  ADMIN MANAGE MEMBERS
+// ═══════════════════════════════════════════════════════
+
+function renderManageList() {
+  const q = (document.getElementById('manageSearch')?.value || '').toLowerCase();
+  const members = getMembers().filter(m =>
+    !q || m.name.toLowerCase().includes(q) || m.phone.includes(q)
+  );
+  const el = document.getElementById('manageList');
+  if (!members.length) { el.innerHTML = '<div class="empty-msg">회원이 없습니다.</div>'; return; }
+
+  el.innerHTML = members.map(m => `
+    <div class="member-item" style="flex-wrap:wrap">
+      <div class="member-info">
+        <div class="member-name">${m.name} ${beltBadge(m.belt)}</div>
+        <div class="member-sub">${m.phone}${m.org ? ' · ' + m.org : ''} · 🎫${m.coupons||0}개</div>
+      </div>
+      <div class="member-actions">
+        <button class="btn btn-dark btn-sm" onclick="openEdit('${m.id}')">✏️</button>
+        <button class="btn btn-gold btn-sm" onclick="beltUp('${m.id}')">🥋</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMember('${m.id}')">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+
+function openEdit(id) {
+  const m = getMembers().find(m => m.id === id);
+  if (!m) return;
+  document.getElementById('editId').value    = id;
+  document.getElementById('editName').value  = m.name;
+  document.getElementById('editPhone').value = m.phone;
+  document.getElementById('editBelt').value  = m.belt;
+  document.getElementById('editOrg').value   = m.org || '';
+  document.getElementById('editCoupons').value = m.coupons || 0;
+  document.getElementById('editModal').classList.add('open');
+}
+
+function saveEdit() {
+  const id      = document.getElementById('editId').value;
+  const name    = document.getElementById('editName').value.trim();
+  const phone   = document.getElementById('editPhone').value.trim();
+  const belt    = document.getElementById('editBelt').value;
+  const org     = document.getElementById('editOrg').value.trim();
+  const coupons = parseInt(document.getElementById('editCoupons').value) || 0;
+
+  if (!name || !phone) { alert('이름과 전화번호를 입력해주세요.'); return; }
+
+  const members = getMembers();
+  const idx = members.findIndex(m => m.id === id);
+  if (idx === -1) return;
+
+  const old = members[idx];
+  if (coupons !== old.coupons) {
+    addLog('admin_coupon', '🎫', `쿠폰 조정 (관리자): ${old.name} ${old.coupons}→${coupons}개`);
+  }
+  if (belt !== old.belt) {
+    addLog('admin_belt', '🥋', `벨트 변경 (관리자): ${old.name} ${BELT_LABEL[old.belt]}→${BELT_LABEL[belt]}`);
+  }
+
+  members[idx] = { ...old, name, phone, belt, org, coupons };
+  saveMembers(members);
+  addLog('admin_edit', '✏️', `회원 수정: ${name}`);
+
+  closeModal('editModal');
+  renderManageList();
+}
+
+function beltUp(id) {
+  const BELTS = ['white','blue','purple','brown','black'];
+  const members = getMembers();
+  const idx = members.findIndex(m => m.id === id);
+  if (idx === -1) return;
+  const m = members[idx];
+  const cur = BELTS.indexOf(m.belt);
+  if (cur >= BELTS.length - 1) { alert('이미 최고 벨트입니다.'); return; }
+  const next = BELTS[cur + 1];
+  if (!confirm(`${m.name}님을 ${BELT_LABEL[next]}으로 승급하시겠습니까?`)) return;
+  members[idx].belt = next;
+  saveMembers(members);
+  addLog('admin_belt', '🥋', `벨트 승급: ${m.name} ${BELT_LABEL[m.belt]} → ${BELT_LABEL[next]}`);
+  renderManageList();
+}
+
+function deleteMember(id) {
+  const m = getMembers().find(m => m.id === id);
+  if (!m) return;
+  if (!confirm(`${m.name}님을 정말 삭제하시겠습니까?`)) return;
+  saveMembers(getMembers().filter(x => x.id !== id));
+  addLog('admin_delete', '🗑️', `회원 삭제: ${m.name} (${BELT_LABEL[m.belt]})`);
+  renderManageList();
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOGS
+// ═══════════════════════════════════════════════════════
+
+let activeLogFilter = 'all';
+
+const LOG_FILTERS = [
+  { key: 'all',        label: '전체' },
+  { key: 'attend',     label: '출석' },
+  { key: 'coupon_use', label: '쿠폰 사용' },
+  { key: 'admin',      label: '관리자' },
+  { key: 'reg',        label: '가입' },
+];
+
+function renderLog() {
+  // chips
+  const chips = document.getElementById('logFilterChips');
+  chips.innerHTML = LOG_FILTERS.map(f => `
+    <span class="chip ${activeLogFilter === f.key ? 'active' : ''}"
+      onclick="setLogFilter('${f.key}')">${f.label}</span>`).join('');
+
+  // items
+  let logs = getLogs();
+  if (activeLogFilter !== 'all') {
+    logs = logs.filter(l => l.type.startsWith(activeLogFilter));
+  }
+
+  const el = document.getElementById('logList');
+  if (!logs.length) { el.innerHTML = '<div class="empty-msg">로그가 없습니다.</div>'; return; }
+
+  el.innerHTML = logs.map(l => {
+    const d = new Date(l.time);
+    const timeStr = d.toLocaleDateString('ko-KR', {month:'2-digit',day:'2-digit'}) + ' ' +
+                    d.toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'});
+    return `<div class="log-item">
+      <span class="log-icon">${l.icon}</span>
+      <span class="log-text">${l.text}</span>
+      <span class="log-time">${timeStr}</span>
+    </div>`;
+  }).join('');
+}
+
+function setLogFilter(key) {
+  activeLogFilter = key;
+  renderLog();
+}
+
+// ═══════════════════════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════════════════════
+
+function openQuickRegModal() {
+  ['qrName','qrPhone','qrOrg'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('qrBelt').value = '';
+  document.getElementById('qrResult').innerHTML = '';
+  document.getElementById('quickRegModal').classList.add('open');
+}
+
+function doQuickReg() {
+  const name  = document.getElementById('qrName').value.trim();
+  const phone = document.getElementById('qrPhone').value.trim();
+  const belt  = document.getElementById('qrBelt').value;
+  const org   = document.getElementById('qrOrg').value.trim();
+  const box   = document.getElementById('qrResult');
+
+  if (!name || !phone || !belt) {
+    box.innerHTML = `<div class="result-box error" style="margin-top:10px">❌ 이름, 전화번호, 벨트를 모두 입력해주세요.</div>`;
+    return;
+  }
+  if (phone.length < 10) {
+    box.innerHTML = `<div class="result-box error" style="margin-top:10px">❌ 전화번호가 올바르지 않습니다.</div>`;
+    return;
+  }
+
+  const members = getMembers();
+  const pending = getPending();
+
+  if (members.find(m => m.phone === phone) || pending.find(p => p.phone === phone)) {
+    box.innerHTML = `<div class="result-box error" style="margin-top:10px">❌ 이미 등록된 전화번호입니다.</div>`;
+    return;
+  }
+
+  pending.push({ id: Date.now().toString(), name, phone, belt, org, requestedAt: new Date().toISOString() });
+  savePending(pending);
+  addLog('reg_request', '✍️', `가입 신청: ${name} (${BELT_LABEL[belt]}) — 승인 대기`);
+
+  box.innerHTML = `<div class="result-box" style="margin-top:10px">✅ <strong>${name}</strong>님 가입 신청 완료!<br><span class="text-gray small">관리자 승인 후 출석 체크가 가능합니다.</span></div>`;
+  ['qrName','qrPhone','qrOrg'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('qrBelt').value = '';
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+
+function initHeader() {
+  const now = new Date();
+  document.getElementById('headerDate').textContent =
+    now.toLocaleDateString('ko-KR', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
+}
+
+initHeader();
+</script>
+</body>
+</html>
